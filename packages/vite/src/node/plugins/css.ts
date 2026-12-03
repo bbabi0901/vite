@@ -2023,7 +2023,36 @@ export async function preprocessCSS(
     config,
   )
 
-  return await compileCSS(environment, filename, code, workerController)
+  // relative url() inside @imported files must be rebased to use the root
+  // file as base, like `rebaseUrls` does for sass and less
+  const rootDir = path.dirname(path.resolve(filename))
+  const atImportResolvers = getAtImportResolvers(config)
+  const urlResolver: CssUrlResolver = async (url, importer) => {
+    if (
+      !importer ||
+      url[0] === '/' ||
+      url[0] === '#' ||
+      path.dirname(path.resolve(importer)) === rootDir
+    ) {
+      return [url, undefined]
+    }
+    const resolved = await resolveCssUrl(
+      atImportResolvers.css,
+      environment,
+      url,
+      importer,
+    )
+    const absolute = resolved || path.resolve(path.dirname(importer), url)
+    return [normalizePath(path.relative(rootDir, absolute)), undefined]
+  }
+
+  return await compileCSS(
+    environment,
+    filename,
+    code,
+    workerController,
+    urlResolver,
+  )
 }
 
 export async function formatPostcssSourceMap(

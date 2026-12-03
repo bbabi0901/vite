@@ -636,6 +636,23 @@ describe('preprocessCSS', () => {
     )
     expect(result.code).toContain('http://example.com/a.css?x=$&y')
   })
+
+  for (const transformer of ['postcss', 'lightningcss'] as const) {
+    test(`rebases url() in @imported css with ${transformer}`, async () => {
+      const root = path.resolve(dirname, 'fixtures/preprocess-css-import-url')
+      const resolvedConfig = await resolveConfig(
+        { configFile: false, root, css: { transformer } },
+        'serve',
+      )
+      const result = await preprocessCSS(
+        `@import './lib/lib.css';\n.foo { background: url(./foo.png); }`,
+        path.join(root, 'main.css'),
+        resolvedConfig,
+      )
+      expect(result.code).toMatch(/url\("?lib\/image\.svg"?\)/)
+      expect(result.code).toMatch(/url\("?\.\/foo\.png"?\)/)
+    })
+  }
 })
 
 // Sass does not consult the `main` field; see
